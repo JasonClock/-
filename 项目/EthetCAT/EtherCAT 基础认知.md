@@ -39,7 +39,7 @@ ECAT Procesing Unit内部包括：
 # SOES
 ethercat精简版的从站**Simple EtherCAT Slave**
 针对 EtherCat 协议实现的从站（Slave）代码库，名为SOES
-不同于ethercat官方的从站，soes属于是开源，轻量化，为嵌入式场景而刻意裁切过的，运行时用的ram也没有官方多
+不同于ethercat官方的从站，==soes属于是开源==，轻量化，为嵌入式场景而刻意裁切过的，运行时用的ram也没有官方多
 其次，官方的虽然也是free，但是它要求注册会员，其次那个ssc tool用来生成从站协议栈代码的东西特别难用，恶心到我了
 
 # SOEM
@@ -62,4 +62,21 @@ cd 该目录下
 sudo build/sample/xxxx程序/xxxx程序
 ```
 具体的看[[SOEM使用]]
+
+# PDO PDI
+
+# SDO
+
+# FMMU
+
+# MailBox
+
+# EEPROM
+
+# Distributed_Clocks
+
+# SyncManager
+
+# PHY_Management
+
 

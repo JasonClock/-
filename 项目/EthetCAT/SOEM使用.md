@@ -24,8 +24,8 @@ soem文件夹内
 |`eepromtool`|读写从站 EEPROM|
 |`firm_update`|通过 FoE 给从站升级固件|
 
-使用方法
-用slaveinfo扫描网口，找到我们需要的网口
+# slaveinfo
+用slaveinfo扫描网口，找到我们需要的`网口`
 eg.
 ```
 输入
@@ -99,6 +99,23 @@ only LRD/LWR:0
 End slaveinfo, close socket
 ```
 
+# ec_sample
+``` shell
+sudo build/samples/ec_sample/ec_sample enx6c1ff7eaace9
+
+SOEM (Simple Open EtherCAT Master)
+ec_sample
+EtherCAT Startup
+1 slaves found and configured.
+segments : 1 : 7 0 0 0
+ Slave 1 added to cyclic mailbox handler
+EtherCAT OP
+Processdata cycle 85747 , Wck   3, DCtime 849194411062197162, dt   302838, O: 00 I: 00 de ed 9b 50
+EtherCAT to SAFE_OP
+EtherCAT to INIT
+End program
+```
+
 # eepromtool
 ``` shell
 输入：
@@ -122,3 +139,26 @@ Available adapters: //表示可以看到的网口端号
     - enp2s0  (enp2s0)
 ```
 
+eg.
+``` shell
+sudo build/samples/eepromtool/eepromtool enx6c1ff7eaace9 1 -i
+
+SOEM (Simple Open EtherCAT Master)
+EEPROM tool
+ecx_init on enx6c1ff7eaace9 succeeded.
+1 slaves found.
+Slave 1 data
+ PDI Control      : 0E05
+ PDI Config       : 0603
+ Config Alias     : 0000
+ Checksum         : 00D7
+   calculated     : 00D7
+ Vendor ID        : 000004B0
+ Product Code     : 12783456
+ Revision Number  : 00000001
+ Serial Number    : 00000000
+ Mailbox Protocol : 0004
+ Size             : 001E = 3968 bytes
+ Version          : 0001
+
+```
