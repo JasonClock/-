@@ -1,3 +1,28 @@
+# SOEM使用
+
+## SOEM
+全称：Simple Open EtherCAT Master Library
+是一个上位机的程序，用来充当ethercat的主站
+它给的示例工程里面就包涵了几个示例程序
+
+|程序|用途|
+|---|---|
+|`slaveinfo`|扫描总线，显示从站型号、厂商 ID、PDO 映射、状态等，最适合先用来检测连接|
+|`ec_sample`|完整示例：初始化主站、进入运行状态、循环收发 PDO、读取 SDO、处理异常|
+|`simple_ng`|更简洁的主站初始化和通信示例|
+|`eni_test`|演示如何使用 ENI 网络配置 XML|
+|`eoe_test`|测试 EoE，即 Ethernet over EtherCAT|
+|`eepromtool`|读写从站 EEPROM|
+|`firm_update`|通过 FoE 给从站升级固件|
+可以通过运行直接执行，也可以通过写以下命令运行
+``` bash
+cd 该目录下
+sudo build/sample/xxxx程序/xxxx程序
+```
+具体的看[[SOEM使用]]
+
+## 工程结构与工具操作
+
 soem文件夹内
 
 |位置|作用|
@@ -24,7 +49,7 @@ soem文件夹内
 |`eepromtool`|读写从站 EEPROM|
 |`firm_update`|通过 FoE 给从站升级固件|
 
-# slaveinfo
+## slaveinfo
 用slaveinfo扫描网口，找到我们需要的`网口`
 eg.
 ```
@@ -99,7 +124,7 @@ only LRD/LWR:0
 End slaveinfo, close socket
 ```
 
-# ec_sample
+## ec_sample
 ``` shell
 sudo build/samples/ec_sample/ec_sample enx6c1ff7eaace9
 
@@ -116,7 +141,7 @@ EtherCAT to INIT
 End program
 ```
 
-# eepromtool
+## eepromtool
 ``` shell
 输入：
 sudo build/samples/eepromtool/eepromtool 
