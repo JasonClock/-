@@ -40,15 +40,49 @@ ECAT Procesing Unit内部包括：
 - EEPROM(
 
 ## PDO 
+全称: Process Data Object 过程数据对象
+用于实时过程数据交换(好像就是后面面提到的周期性过程数据通讯)
+其中的RxPDO和TxPDO都都是站在从站的视角命名，RxPDO即从站receive数据，主站transmit数据
+![[Pasted image 20261205155249.png]]
+
+### PDO Mapping
+PDO映射
+
 
 ## PDI
 Process Data Interface过程数据接口
 就是连接mcu和esc控制器的，让两者可以相互访问
+![[Pasted image 20261205122741.png]]
+PDI存在实时性的影响，PDI的速度和数据量会影响PDI发送周期的时间，PDI的周期一定需要小于ethercat的周期。
+$占用通讯周期 = PDI的周期/Ethercat的周期$
+就算ethercat足够快，但是PDI太慢的话就会称为系统瓶颈
 ### 接口类型
+| 接口 | 特点 |
+| :-- | :--|
+| SPI | 引脚少，硬件简单，串行传输 |
+| 8-bit 并行接口 |  并行访问，所需引脚较多 |
+|16-bit 并行接口 |较高的数据访问带宽 |
+| Digital I/O | 适合简单数字量输入输出从站 | 
+| 芯片内部总线 | 适用于集成 ESC 的 MCU 或 SoC |
+### 作用
+1. mcu读取esc状态寄存器
+2. 读取主站发送的RxPDO
+3. 写入需要上发的TxPDO
+4.  处理Mailbox数据
+5. 响应esc产生的中断
+6. 配合协议栈完成从站的切换
+### 驱动封装接口范式
+读写esc
+``` C
+void ESC_Read(uint16_t address,
+              uint8_t *buffer,
+              uint16_t length);
 
-| -- | --|
-| | |
-| | |
+void ESC_Write(uint16_t address,
+               const uint8_t *buffer,
+               uint16_t length);
+```
+
 
 ## SDO
 
