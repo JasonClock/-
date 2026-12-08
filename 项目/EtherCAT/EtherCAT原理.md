@@ -39,16 +39,6 @@ ECAT Procesing Unit内部包括：
 - Distributed_Clocks(DC分布式时钟)
 - EEPROM(
 
-## PDO 
-全称: Process Data Object 过程数据对象
-用于实时过程数据交换(好像就是后面面提到的周期性过程数据通讯)
-其中的RxPDO和TxPDO都都是站在从站的视角命名，RxPDO即从站receive数据，主站transmit数据
-![[Pasted image 20261205155249.png]]
-
-### PDO Mapping
-PDO映射
-
-
 ## PDI
 Process Data Interface过程数据接口
 就是连接mcu和esc控制器的，让两者可以相互访问
@@ -84,7 +74,84 @@ void ESC_Write(uint16_t address,
 ```
 
 
+## PDO 
+全称: Process Data Object 过程数据对象
+用于实时过程数据交换(好像就是后面面提到的周期性过程数据通讯)
+其中的RxPDO和TxPDO都都是站在从站的视角命名，RxPDO即从站receive数据，主站transmit数据
+![[Pasted image 20261205155249.png]]
+
+### PDO Mapping
+PDO映射定义了参与通讯的对象和他们的排列顺序和长度
+一般就是用一个32位数值去表示一个数据对象的信息
+比如.
+在[[#^11111|CoE]]中我们定义了一群字典对象即==obj==
+一个index为==0x7000== subindex为==0x01==的can通道，其长度为==8==位
+我们就可以用==0x70000108== 表示
+![[Pasted image 20261207233557.png]]
+
+#### pdo mapping内部
+常见对象字典地址：
+
+|地址|用途|
+|:---:|:---:|
+|0x1600–0x17FF|RxPDO Mapping|
+|0x1A00–0x1BFF|TxPDO Mapping|
+|0x1C12|RxPDO Assignment|
+|0x1C13|TxPDO Assignment|
+|0x6000 系列|常见输入数据对象|
+|0x7000 系列|常见输出数据对象|
+assignment决定用那几个mapping 调用的那个mapping决定了他的数据对象的映射关系
+好比 assignment就是一个快递公司，mapping就是每一个包裹，mapping里的包裹内容就是一个映射关系
+一般来说，一个从站就只有一个RxPDO assignment和一个TxPDO assignment
+```
+0x1C12  RxPDO Assignment
+    │
+    └── 0x1600  RxPDO Mapping
+            ├── 0x70000108
+            ├── 0x70000210
+            ├── 0x70000308
+            └── 0x70000440
+```
+
+
 ## SDO
+==其功能和pdo类似==，在通讯方面都是master和slave之间的通讯方式。
+但是pdo负责的是主从之间通讯的数据读写，高频率，广播式，无确认，快递发出去就不管了，效率高
+而==sdo负责的是字典对象或者其他的设备信息等的读取和修改==，一般用在初始化阶段。速度慢了点，但是可靠性高，就像，买了个快递，到了之后你会点一个确认收货，保证货到手上并且产品质量ok
+
+sdo依赖==mailbox==，按请求和响应通讯
+pdo不依赖mailbox，周期性通讯
+
+pdo管通讯数据的发送
+sdo管发送的配置
+
+eg.情境
+想在我需要修改一个pdo包含的数据，就必须用sdo去修改0x1600 RxMapping的这个字典对象
+所以pdo就只管看着这个配置单子往里面放东西然后发出去，sdo就会过来修改配置单子
+而我们需要提前写好从站提供了哪些对象和访问权限
+
+### 字典对象
+字典对象就是我们需要从站对外提供的一个对象字典
+每个对象有一个index(16位)和一个subindex(8位)定位
+比如
+我们可以设计一个这样子的对象字典，最后一列就是sdo的权限
+
+|Index|SubIndex|数据内容|权限|
+|---|---|---|---|
+|0x1000|0x00|Device Type|RO|
+|0x1018|0x01|Vendor ID|RO|
+|0x1018|0x02|Product Code|RO|
+|0x2000|0x01|CAN1 波特率|RW|
+|0x2000|0x02|CAN2 波特率|RW|
+|0x2001|0x01|CAN1 错误计数|RO|
+|0x2002|0x01|通信超时时间|RW|
+|0x6000|0x01|CAN 反馈数据|RO|
+|0x7000|0x01|CAN 控制数据|RW|
+
+然后在.json文件里面可以把这些数据写入
+### sdo通讯过程
+sdo upload:主站读取从站对象
+sdo download：主站写入从站对象
 
 ## FMMU
 功能:地址映射
@@ -98,9 +165,29 @@ void ESC_Write(uint16_t address,
 ## Distributed_Clocks
 分布式时钟
 
-## SyncManager
+## SyncManager(同步管理器)
+esc内有一个可以让ethercat和mcu访问的dpram
+如果此时直接就是允许他们读写同一个ram的地址。这个时候就有问题了，如果master在写入而slave正好在读取，那么就会出现slave读取到一个半新半旧的数据，导致几个电机命令不一致，可能前一般是加速，后一半还是减速之类的猎奇情况
+如图![[Pasted image 20261208161547.png]]
+所以sm出现了
+用于协调这种数据一致性的问题，sm协调pdi侧和ethercat侧的硬件问题
+### sm常见分配方法
+一个支持 Mailbox 和过程数据通信的典型从站，通常这样分配：
+
+|通道|功能|方向|常见模式|
+|---|---|---|---|
+|SM0|Mailbox Output|Master → Slave|Mailbox|
+|SM1|Mailbox Input|Slave → Master|Mailbox|
+|SM2|Process Data Output|Master → Slave|Buffered|
+|SM3|Process Data Input|Slave → Master|Buffered|
+不过这是一种常见配置，并非所有 ESC 或所有从站都必须采用完全相同的分配。
+### sm工作模式
+
 
 ## PHY_Management
+
+## ESM (ethercat slave machine)
+从站状态机
 
 ## 通讯
 
@@ -188,13 +275,40 @@ ethercat在上电时后会初始化分布时钟，通过测量和计算出各个
 ### 应用层
 直接面向应用任务
 把常用协议进行简单修改使其余ethercat协议兼容。
-拥有许多应用层协议
-eg
-- EoE
-- CoE
-- SoE
-- FoE
+拥有许多上层应用层协议
+
+|协议|全称|作用|
+|---|---|---|
+|CoE|CANopen over EtherCAT|对象字典、SDO、PDO 模型|
+|FoE|File over EtherCAT|文件传输、固件升级|
+|EoE|Ethernet over EtherCAT|以太网帧隧道传输|
+|SoE|Servo drive profile over EtherCAT|伺服驱动通信|
+|AoE|ADS over EtherCAT|ADS 通信|
 
 CoE是基于CANopen协议进行补充；（tip：sia402行规用于伺服和运动控制
 SERCOS 高性能数字 伺服 实时 通讯接口协议
 SoE就是在ethercat下运行sercos协议规定下的伺服控制行规
+#### CoE ^11111
+CANopen over EtherCAT，基于ethercat的canopen通讯模型，借用canopen的东西
+canopen模型内的东西，如字典对象 pdo sdo emergency 和sdo information
+一种应用层通讯模型和协议
+把canopen协议机制(对象字典、pdo和sdo)封装进入ethercat数据帧内
+##### canopen和coe链路结构区别
+
+| canopen |CoE |
+|:---:| :---:|
+|app|app|
+|字典对象等|字典对象等|
+|canopen通讯|ethercat通讯|
+|can总线|ethercat物理层|
+
+##### coe 和mailbox的区别
+coe中pdo走快通道而sdo用mailbox走另外一条通道
+用的sm也不同
+![[Pasted image 20261208155522.png]]
+
+由于can电机协议不一定相同，不一定是canopen，不过不影响
+可以使用上下链路分离
+上层用ethercat+coe
+在ethercat用自定义的can转换方式
+再下发到can控制器
