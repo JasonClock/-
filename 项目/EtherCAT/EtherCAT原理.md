@@ -154,7 +154,35 @@ sdo upload:主站读取从站对象
 sdo download：主站写入从站对象
 
 ## FMMU
-功能:地址映射
+全称:Fieldbus Memory Magament Uint 即 现场总线内存管理单元
+功能:地址映射，把逻辑地址映射到esc内部的物理地址
+
+### 处理数据的方法
+如果有三个从站的话，他们自己的物理地址可能都是0x1100,假设主站直接访问0x1100,那就无法区分这数据来自哪一个从站。所以，用ethercat可以使用一个叫作全局逻辑空间的东西去管理，感觉有点想网络中，分内网外网的感觉，内部一个ip自己用，外部一个ip跑在公网上。
+![[Pasted image 20261208202737.png]]
+
+### fmmu处理数据的过程
+当master发送一个起始逻辑地址为0x00010000,length 12字节(0x00010000是ethercat帧中的子报文的地址)，几个ethercat的地址相同(ethercat帧的目标地址相同)，此时当这个子报文到达三个ethercat的时候，fmmu会通过地址偏移去读取0x00010000 地址的子报文数据段对应的部分。然后存到dpram的物理地址内
+![[Pasted image 20261208220831.png]]
+
+#### 主要配置参数
+
+|参数|含义|
+|---|---|
+|Logical Start Address|全局逻辑起始地址|
+|Length|映射长度|
+|Logical Start Bit|逻辑起始位|
+|Logical End Bit|逻辑结束位|
+|Physical Start Address|本地物理起始地址|
+|Physical Start Bit|本地起始位|
+|Read Enable|是否允许逻辑读取|
+|Write Enable|是否允许逻辑写入|
+|Activate|是否激活|
+
+FMMU 甚至可以进行位级映射(~~好高级的感觉~~)
+#### 和sm区别
+fmmu管数据放在哪里 常见寄存器地址0x0600
+sm管怎么读写 常见寄存器地址0x0800
 
 ## MailBox
 
@@ -182,7 +210,29 @@ esc内有一个可以让ethercat和mcu访问的dpram
 |SM3|Process Data Input|Slave → Master|Buffered|
 不过这是一种常见配置，并非所有 ESC 或所有从站都必须采用完全相同的分配。
 ### sm工作模式
+#### mailbox mode单缓冲区模式
+sdo这类用的比较多
+![[Pasted image 20261208195244.png]]
+只有读取方说了ok，master才可以再次写入
+#### buffered mode 三缓冲模式
+适合pdo这类需要就进行需要周期数据交换的
+![[Pasted image 20261208200921.png]]
+保证不同时使用同一块缓冲区
 
+
+#### syncmanager寄存器
+每一个syncmanager寄存器包含8个字节
+其地址偏移关系
+
+|地址偏移|功能|
+|---|---|
+|+0x00|Physical Start Address|
+|+0x02|Length|
+|+0x04|Control|
+|+0x05|Status|
+|+0x06|Activate|
+|+0x07|PDI Control|
+配置dpram地址，长度，访问方向等
 
 ## PHY_Management
 
@@ -198,16 +248,16 @@ on the fly处理机制是在系统运行中及时处理完成处理和调整，�
 - 主站发送含有各从站的帧(有寻址的部分，命令和过程数据等)，这些帧会依次流经所有从站
 - 接着到从站后，esc会在报文进过时读取自己的控制指令，在对应位置写入输入/状态数据，更新wkc，一边过数据一边处理好高级
 - esc具有硬件crc32校验(FCS)，会重新计算数值
-
 ```
 从站硬件在报文不停的情况下实时读取输出输出并且写入输入数据，由最后一个从站发回给主站。
 类似：一辆火车(报文)从主站(首发站)出发，一路飞驰，在中间进入从站时，从站会在火车不停下的情况下往里面塞新车厢~~(有点像飞机在空中加油的感觉哈哈哈)~~
 ```
-和ethrenet的对比：
-普通以太网通讯时电脑通过[[UDP]]给
 
-
-
+通讯过程：
+master -> slave
+![[Pasted image 20261208222422.png]]
+slave -> master
+![[Pasted image 20261208222517.png]]
 
 ### ethercat帧结构 Datagram
 ![[Pasted image 20261203210511.png]]
